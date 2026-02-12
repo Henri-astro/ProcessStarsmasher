@@ -54,7 +54,7 @@ class cDataReader():
                 for name in self.__header_dtype.names:
                     header[name] = header_data[name][0]
 
-                particles_data = np.frombuffer(memorymap, dtype=self.__particle_dtype, count=self.__header['ntot'], offset=offset + np.dtype(self.__header_dtype).itemsize).copy()
+                particles_data = np.frombuffer(memorymap, dtype=self.__particle_dtype, count=header['ntot'], offset=offset + np.dtype(self.__header_dtype).itemsize).copy()
 
                 particles = {}
 

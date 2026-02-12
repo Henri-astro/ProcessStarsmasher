@@ -9,6 +9,7 @@ class cData():
         self.__boundaries = (( min(particles["x"]), max(particles["x"]) ),( min(particles["y"]), max(particles["y"]) )) #the boundaries for the image
         self.__DensMap = None           # a density map of the area
         self.__BHPos = None             # the position of the black hole (if any)
+        self.__BHCoords = None          # the coordinates x,y,z of the BH
 
 
     def GetHeader( self ):
@@ -17,6 +18,10 @@ class cData():
 
     def GetParticles( self ):
         return self.__particles
+
+
+    def SetBoundaries( self, boundaries ):
+        self.__boundaries = boundaries
 
 
     def GetBoundaries( self ):
@@ -29,6 +34,14 @@ class cData():
 
     def GetBHPos( self ):
         return self.__BHPos
+
+
+    def SetBHCoords( self, BHCoords ):
+        self.__BHCoords = BHCoords
+
+
+    def GetBHCoords( self ):
+        return self.__BHCoords
 
 
     def SetDensMap( self, DensMap ):
