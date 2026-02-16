@@ -6,8 +6,6 @@ from src.calc import cCalculator
 def main():
     """the main function"""
 
-    #folder = "/home/henri/Research/StarSmasher/20Msun200000p/"
-
     #filelist = [ folder + "out" + str( num ).zfill(4) + ".sph" for num in range( 70 ) ]
 
     filelist = [ "out0320.sph" ]

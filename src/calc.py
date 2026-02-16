@@ -1,4 +1,5 @@
 from src.common import G_CGS, Sq, Cube
+from src.math import SolveQuarticEquation
 import math
 
 
@@ -177,3 +178,4 @@ class cCalculator():
         b = 4.0 * sigma / ( c * denscgs )
 
         # it should be noted that a, b and u are all positive, which means that we expect only one positive solution for the temperature (a T + b T^4 is increasing monotonically for T > 0)
+        return SolveQuarticEquation( -ucgs / b, a / b )

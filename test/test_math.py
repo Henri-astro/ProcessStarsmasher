@@ -28,3 +28,15 @@ def test_SolveCubicEquation():
             a = -Cube( x )-b * x
 
             assert x == pytest.approx( SolveCubicEquation( a,b ))
+
+
+def test_SolveQuarticEquation():
+
+    xs = [0.0,1.0]
+    bs = [1.0,5.0]
+
+    for x in xs:
+        for b in bs:
+            a = -Sq( Sq( x ))-b * x
+
+            assert x == pytest.approx( SolveQuarticEquation( a,b ))

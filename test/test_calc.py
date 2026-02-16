@@ -46,3 +46,12 @@ def test_GetFieldValue():
         assert 1e-6 > abs( calculator.GetFieldValue( data, Coords, "vx" ) )
         assert 1e-6 > abs( calculator.GetFieldValue( data, Coords, "vy" ) )
         assert 1e-6 > abs( calculator.GetFieldValue( data, Coords, "vz" ) )
+
+
+def test_GetTemperature():
+    data = Setup()
+
+    calculator = cCalculator()
+
+    assert 26170741.24839331 == calculator.GetTemperature( data, [0.0,0.0,0.0] )
+    assert 16637.923 == pytest.approx( calculator.GetTemperature( data, [2.81,0.0,0.0] ))

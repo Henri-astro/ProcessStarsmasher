@@ -10,13 +10,16 @@ def SolveQuadraticEquation( a, b ):
     returns x"""
 
     sum1 = -0.5 * b
-    sum2 = math.sqrt( Sq( 0.5 * b ) - a )
+    try:
+        sum2 = math.sqrt( Sq( 0.5 * b ) - a )
+    except:
+        sum2 = float( "NaN" )       # I do not deal with complex numbers for this program
 
     return [ sum1 - sum2, sum1 + sum2 ]
 
 
 def SolveCubicEquation( a, b ):
-    """Solves a Cubic equation of the shape a + bx + x^3 = 0
+    """Solves a Cubic equation of the shape a + bx + x^3 = 0, only returns _one_ of the real solutions
     a,b: constants
     returns x"""
 
@@ -35,4 +38,13 @@ def SolveQuarticEquation( a, b ):
     # (x^2 + y)^2 = -bx - a + 2yx^2 + y^2
     # this equation is quadratic for 0 = b^2 - 8y(y^2-a), therefore we first try to find values of y that fulfill this condition
 
-    pass
+    y = SolveCubicEquation( -0.125 * Sq( b ), -a )  #technically any of the three solutions of the cubic equation could be used for the next step, however, for simplicity we aim at using a non-complex one
+
+    #create a list of all solutions
+    Sols = SolveQuadraticEquation( y + math.sqrt( Sq( y ) - a ), -math.sqrt( 2.0 * y ) ) + SolveQuadraticEquation( y - math.sqrt( Sq( y ) - a ), math.sqrt( 2.0 * y ) )
+
+    #pick the right solution
+    #to pick the solution we know that there should be only one positive, real solution for our application
+    for Sol in Sols:
+        if Sol >= 0.0:
+            return Sol
