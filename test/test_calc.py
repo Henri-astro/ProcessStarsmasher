@@ -30,7 +30,6 @@ def test_MakeDensityMeshXY():
 
         for nX in range( numSlices ):
             for nY in range( numSlices ):
-                print( densMap[nX][nY] )
                 totMass += densMap[nX][nY] * CellSize
 
     assert 6.0 == pytest.approx( totMass, 1e-2 )

@@ -30,19 +30,52 @@ class cCalculator():
         data: the data structure
         points: a list of points [x,y,z] at which the density is to be computed"""
 
+        # looking through all points takes time, therefore I want to compute the minimum and maximum coordinates in pre-processing
+        # to quickly exclude points too far from the point cloud
+        minVals = points[0].copy()
+        maxVals = points[0].copy()
+
+        for point in points:
+            for nCoord in range( 3 ):
+                if minVals[ nCoord ] > point[ nCoord ]:
+                    minVals[ nCoord ] = point[ nCoord ]
+                elif maxVals[ nCoord ] < point[ nCoord ]:
+                    maxVals[ nCoord ] = point[ nCoord ]
+
+        # detailed calculations
+
         Dens = [ 0 for point in points ]
 
         header = data.GetHeader()
         particleData = data.GetParticles()
 
+        CoordNames = [ "x", "y", "z" ]
+
         for nPart in range( header["ntot"] ):
+            #exclude the BH
             if nPart == data.GetBHPos():
                 continue
 
+            MaxDist = 2.0 * particleData["hp"][nPart]
+
+            #exclude particles too far away
+            skip = False    # helper variable to determine if this particle should be skipped
+
+            for nCoord in range( 3 ):
+                if particleData[CoordNames[nCoord]][nPart] + MaxDist < minVals[nCoord]:
+                    skip = True
+                    break
+
+                if particleData[CoordNames[nCoord]][nPart] - MaxDist > maxVals[nCoord]:
+                    skip = True
+                    break
+
+            if skip:
+                continue
+
+            #use the remaining particles with points
             for nPoint in range( len( points ) ):
                 SqDist = Sq( particleData["x"][nPart] - points[ nPoint ][0] ) + Sq( particleData["y"][nPart] - points[ nPoint ][1] ) + Sq( particleData["z"][nPart] - points[ nPoint ][2] )
-
-                MaxDist = 2.0 * particleData["hp"][nPart]
 
                 if SqDist > Sq( MaxDist ):
                     continue
@@ -64,40 +97,6 @@ class cCalculator():
         """a function to transform the pointcloud into a density map
         data: the data structure
         size: the desired size of the density map"""
-
-        # header = data.GetHeader()
-        # particleData = data.GetParticles()
-        # bounds = data.GetBoundaries()
-        #
-        # CellSizeX = ( bounds[0][1] - bounds[0][0] ) / size[0]
-        # CellSizeY = ( bounds[1][1] - bounds[1][0] ) / size[1]
-        #
-        # Mesh = [[0] * size[0] for n in range( size[1] )]
-        #
-        # for nPart in range( header["ntot"] ):
-        #     if nPart == data.GetBHPos():
-        #         continue
-        #
-        #     PosX = int( ( particleData["x"][nPart] - bounds[0][0] ) / CellSizeX )
-        #     PosY = int( ( particleData["y"][nPart] - bounds[1][0] ) / CellSizeY )
-        #
-        #     MaxDist = 2.0 * particleData["hp"][nPart]      #the distance up to which the particle affects the cells
-        #
-        #     #exclude particle too far away from z = 0
-        #     if Sq( particleData["z"][nPart] - z ) > Sq( MaxDist ):
-        #         continue
-        #
-        #     for CellX in range( PosX - int( MaxDist / CellSizeX ) - 1, PosX + int( MaxDist / CellSizeX ) + 1 ):
-        #         if CellX >= size[0] or CellX < 0:
-        #             continue
-        #         for CellY in range( PosY - int( MaxDist / CellSizeY ) - 1, PosY + int( MaxDist / CellSizeY ) + 1 ):
-        #             if CellY >= size[1] or CellY < 0:
-        #                 continue
-        #
-        #             SqDist = Sq( particleData["x"][nPart] - ( bounds[0][0] + ( CellX + 0.5 ) * CellSizeX )) + Sq( particleData["y"][nPart] - ( bounds[1][0] + ( CellY + 0.5 ) * CellSizeY )) + Sq( particleData["z"][nPart] - z )
-        #             Mesh[CellY][CellX] += particleData["am"][nPart] * self.GetKernelValue( math.sqrt( SqDist ), particleData["hp"][nPart] )
-        #
-        # data.SetDensMap( Mesh )
 
         bounds = data.GetBoundaries()
 
