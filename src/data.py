@@ -10,6 +10,7 @@ class cData():
         self.__DensMap = None           # a density map of the area
         self.__BHPos = None             # the position of the black hole (if any)
         self.__BHCoords = None          # the coordinates x,y,z of the BH
+        self.__GravArBH = None          # the commulative mass and gravitational potential around the BH
 
 
     def GetHeader( self ):
@@ -50,3 +51,11 @@ class cData():
 
     def GetDensMap( self ):
         return self.__DensMap
+
+
+    def SetGravArBH( self, GravArBH ):
+        self.__GravArBH = GravArBH
+
+
+    def GetGravArBH( self ):
+        return self.__GravArBH

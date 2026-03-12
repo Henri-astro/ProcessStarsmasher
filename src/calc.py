@@ -220,7 +220,52 @@ class cCalculator():
         data: the data structure
         This function assumes a late stage of the simulation in which the material has circularised around the BH"""
 
-        dist = [0.5 * pow(2.0, i) for i in range( 10 )]    #distance from the BH in Rsun
-
         # compute the mass of the shell around the BH
-        #TODO
+        particleData = data.GetParticles()
+
+        BH_mass = particleData["am"][ data.GetBHPos() ]
+        BH_Coords = data.GetBHCoords()
+
+        # we assume circular simmetry, however, since the disc can have some structure we choose points from 6 directions ( -x, +x, -y, +y, -z, +z )
+        # since the density gradient is going to be biggest close to the BH we choose a logarithmic distribution of distances
+
+        dists = [0.05 * pow(2.0, i) for i in range( 10 )]    #distance from the BH in Rsun
+
+        Coords = []
+
+        for dist in dists:
+            for Dir in range(3):
+                NewCoords = BH_Coords.copy()
+                NewCoords[Dir] += dist
+                Coords.append( NewCoords )
+
+                NewCoords = BH_Coords.copy()
+                NewCoords[Dir] -= dist
+                Coords.append( NewCoords )
+
+        # compute the densities for the resulting point cloud
+        RawDensities = self.GetDensityAtPoints( data, Coords )
+
+        # every 6 points give the average density of a sphere
+        factor = 1.0 / 6.0
+
+        Densities = []
+
+        for nDist in range( len( dists ) ):
+            dens = sum( RawDensities[ 6*nDist: 6*( nDist + 1 ) ] )
+            Densities.append( dens * factor )
+
+        # use the densities to compute the commulative mass
+        ftpi = 4.0 / 3.0 * math.pi
+
+        CumMass = [ BH_mass + ftpi * Densities[0] * Cube( dists[0] ) ]      # in Msun
+
+        for nDist in range( 1, len( dists ) ):
+            CumMass.append( CumMass[-1] + ftpi * Densities[nDist] * ( Cube( dists[nDist] ) - Cube( dists[nDist-1] ) ) )
+
+        GravPot = []
+
+        for nDist in range( len( dists ) ):
+            GravPot.append( -CumMass[nDist] / dists[nDist] )
+
+        data.SetGravArBH( [ dists, CumMass, GravPot ] )
