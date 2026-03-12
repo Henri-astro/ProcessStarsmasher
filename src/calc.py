@@ -30,6 +30,15 @@ class cCalculator():
         data: the data structure
         points: a list of points [x,y,z] at which the density is to be computed"""
 
+        return self.GetValsAtPoints( data, ["rho"], points )["rho"]
+
+
+    def GetValsAtPoints( self, data, fields, points ):
+        """computes the values for the given fields at a given list of points
+        data: the data structure
+        fields: the fields for which the values are to be computed
+        points: a list of points [x,y,z] at which the density is to be computed"""
+
         # looking through all points takes time, therefore I want to compute the minimum and maximum coordinates in pre-processing
         # to quickly exclude points too far from the point cloud
         minVals = points[0].copy()
@@ -44,7 +53,10 @@ class cCalculator():
 
         # detailed calculations
 
-        Dens = [ 0 for point in points ]
+        Res = {}
+
+        for field in fields:
+            Res[field] = [ 0 for point in points ]
 
         header = data.GetHeader()
         particleData = data.GetParticles()
@@ -80,9 +92,16 @@ class cCalculator():
                 if SqDist > Sq( MaxDist ):
                     continue
 
-                Dens[nPoint] += particleData["am"][nPart] * self.GetKernelValue( math.sqrt( SqDist ), particleData["hp"][nPart] )
+                DensPart = particleData["am"][nPart] * self.GetKernelValue( math.sqrt( SqDist ), particleData["hp"][nPart] )
+                RelDensPart = DensPart / particleData["rho"][nPart]
 
-        return Dens
+                for field in fields:
+                    if field == "rho":
+                        Res[field][nPoint] += DensPart
+                    else:
+                        Res[field][nPoint] += RelDensPart * particleData[field][nPart]
+
+        return Res
 
 
     def GetDensity( self, data, pos ):
@@ -183,36 +202,44 @@ class cCalculator():
         return val
 
 
-    def GetTemperature( self, data, pos ):
+    def GetTemperature( self, data, points ):
         """computes the temperature at the given coordinates
         data: the data structure
-        pos: the position [x,y,z] at which the density is to be determined"""
+        points: the coordinates [x,y,z] at which the density is to be determined"""
 
         # simulation units to cgs
         munit=1.9891e33        # number of g in unit of mass.  Use 1.9891e33 if want solar mass.
         runit=6.9599e10        # number of cm in the unit of length.  Use 6.9599e10 if want solar radius.
 
+        Temps = []             # array for the temperatures in K
+
         #get all the variables from the data
-        dens = self.GetDensity( data, pos )
-        denscgs = dens * munit / Cube( runit )
-        u = self.GetFieldValue( data, pos, "u" )
-        ucgs = u * G_CGS * munit / runit
-        meanmolecularmass = self.GetFieldValue( data, pos, "meanmolecular" )
+        CompVals = self.GetValsAtPoints( data, ["rho", "u", "meanmolecular"], points )
 
-        #some more constants
-        boltz = 1.380658e-16    # boltzman constant in erg/kelvin
-        c = 2.997924580e10      # speed of light in cm/sec
-        planck = 6.6260755e-27  # Planck constant in gram*cm**2/sec
-        sigma = Sq( math.pi ) * boltz * Cube( boltz * 2.0 * math.pi / planck) / ( 60.0 * Sq( c ))   # the Stephan Bolztman constant
+        for nPoint in range( len( points )):
 
-        # u = u_gas + u_rad with u_gas = 1/(gamma - 1) k_B T / ( mu m_H ) and u_rad = 4 sigma/ (c rho) T^4
-        # for a monoatomic gas gamma = 5/3 => 1/(gamme -1) = 1.5
-        # this gives us an equation u = a T + b T^4 with:
-        a = 1.5 * boltz / ( meanmolecularmass )
-        b = 4.0 * sigma / ( c * denscgs )
+            dens = CompVals["rho"][nPoint]
+            denscgs = dens * munit / Cube( runit )
+            u = CompVals["u"][nPoint]
+            ucgs = u * G_CGS * munit / runit
+            meanmolecularmass = CompVals["meanmolecular"][nPoint]
+
+            #some more constants
+            boltz = 1.380658e-16    # boltzman constant in erg/kelvin
+            c = 2.997924580e10      # speed of light in cm/sec
+            planck = 6.6260755e-27  # Planck constant in gram*cm**2/sec
+            sigma = Sq( math.pi ) * boltz * Cube( boltz * 2.0 * math.pi / planck) / ( 60.0 * Sq( c ))   # the Stephan Bolztman constant
+
+            # u = u_gas + u_rad with u_gas = 1/(gamma - 1) k_B T / ( mu m_H ) and u_rad = 4 sigma/ (c rho) T^4
+            # for a monoatomic gas gamma = 5/3 => 1/(gamme -1) = 1.5
+            # this gives us an equation u = a T + b T^4 with:
+            a = 1.5 * boltz / ( meanmolecularmass )
+            b = 4.0 * sigma / ( c * denscgs )
+
+            Temps.append( SolveQuarticEquation( -ucgs / b, a / b ) )
 
         # it should be noted that a, b and u are all positive, which means that we expect only one positive solution for the temperature (a T + b T^4 is increasing monotonically for T > 0)
-        return SolveQuarticEquation( -ucgs / b, a / b )
+        return Temps
 
 
     def ComputeGravPotBH( self, data ):

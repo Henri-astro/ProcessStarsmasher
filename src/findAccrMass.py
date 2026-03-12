@@ -66,9 +66,6 @@ class cAccrMassFinder():
         GravPot: the gravitational potential [[dist],[CumMass],[GravPot]] it is assumed to be sorted lower values and distances to the left
         Val: the value to be found"""
 
-        self.computeHillRadius( self, GravPot, extMass, extDist )
-
-
         try:
             nElem = BinSearch( GravPot[2], Val )
         except ValueError as v:
