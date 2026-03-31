@@ -1,4 +1,5 @@
 from src.findAccrMass import cAccrMassFinder
+from src.data import cData
 
 import pytest
 
@@ -6,39 +7,53 @@ import pytest
 def test_computeHillRadius():
 
     # use Hill radius of moon as test subject
-    GravPot = [[0],[7.342e22],[0]]
+    MoonMass = 7.342e22
     EarthMass = 5.972e24
     Dist = 384400
     HillR = 61264.03
 
     MassFinder = cAccrMassFinder()
-    MassFinder.computeHillRadius( GravPot, EarthMass, Dist )
+    Result = MassFinder.computeHillRadius( MoonMass, EarthMass, Dist )
 
-    assert HillR == pytest.approx( GravPot[3][0] )
+    assert HillR == pytest.approx( Result )
 
 
-def test_FindDistFromPot():
+def test_CalcJacobiConstants():
+
+    KgToMsun = 5e-31
+    KmToRsun = 1.5e-6
+    KmSToUnits = 2.3e-3
+
+    MoonMass = 7.342e22 * KgToMsun
+    EarthMass = 5.972e24 * KgToMsun
+    Dist = 384400 * KmToRsun
+    HillR = 61264.03 * KmToRsun
+
+    partData = { "am": [], "x": [], "y": [], "z": [], "vx": [], "vy": [], "vz": [] }
+
+    partData["am"] = [ 0.1 * MoonMass, 0.1 * MoonMass, MoonMass, 0.1 * MoonMass ]
+    partData["x"] = [ Dist - 0.2 * HillR, Dist , Dist, Dist ]
+    partData["y"] = [ 0.0, 2.0 * HillR, 0.0, 0.0 ]
+    partData["z"] = [ 0.0, 0.0, 0.0, -0.1 * HillR ]
+
+    partData["vx"] = [0.0,0.0,0.0,0.0]
+    partData["vy"] = [KmSToUnits,KmSToUnits,KmSToUnits,KmSToUnits]
+    partData["vz"] = [0.0,0.0,0.0,3.0]
+
+    data = cData( {}, partData )
+    data.SetBHPos( 2 )
+    data.SetBHCoords( [Dist,0.0,0.0] )
 
     MassFinder = cAccrMassFinder()
 
-    GravPot = [ [ 0.4, 1.4, 2.5, 4.0, 6.7 ],\
-                  [ 10.6, 10.8, 11.0, 11.3, 11.7 ],\
-                    [ -6.7, -3.2, -2.1, -1.9, -1.8 ]]
+    CJs = MassFinder.CalcJacobiConstants( data, EarthMass, Dist, MoonMass )
 
-    dist = 1.0
-    mass = 10.72
-    field = -4.6
+    print( CJs )
 
-    res = MassFinder.FindDistFromPot( GravPot, field )
+    MassFactor = MoonMass / ( EarthMass + MoonMass )
+    CJL1 = 3.0 + pow( 9.0 * MassFactor, 0.666666666666 ) - 3.33333333333 * MassFactor
 
-    assert dist == pytest.approx( res[0] )
-    assert mass == pytest.approx( res[1] )
-
-    GravPot2 = [[0.05, 0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4, 12.8, 25.6],\
-      [10.005461484625526, 10.014117291103, 10.028354568648183, 10.073999046285824, 10.286079811443837, 11.825612370082863, 26.349070626299373, 28.245220926065493, 28.24522349789942, 28.245223497935317],\
-        [-200.1092296925105, -100.14117291103, -50.141772843240915, -25.184997615714558, -12.857599764304796, -7.391007731301789, -8.234084570718553, -4.413315769697733, -2.206658085773392, -1.1033290428880982]]
-
-    field2 = -4.5
-
-    with pytest.raises( RuntimeError, match = "Could not find correct position of potential" ):
-        res2 = MassFinder.FindDistFromPot( GravPot2, field2 )
+    assert CJs[0] > CJL1
+    assert CJs[1] != CJs[1]
+    assert CJs[2] != CJs[2]
+    assert CJs[3] < CJL1

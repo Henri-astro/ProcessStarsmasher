@@ -3,6 +3,7 @@
 from src.readdata import cDataReader
 from src.calc import cCalculator
 from src.math import BinSearch
+from src.common import Sq
 
 from pathlib import Path
 import numpy as np
@@ -49,37 +50,89 @@ class cAccrMassFinder():
         return TrappedMass
 
 
-    def computeHillRadius( self, GravPot, extMass, extDist ):
+    def computeHillRadius( self, BHMass, extMass, extDist ):
         """computes the Hill radius at varying distances from the BH
-        GravPot: the structure containing the gravitational potential and cummulative mass depending on the distance from the BH
-        extMass: the mass of the external point source
+        BHMass: the mass of the BH
+        extMass: the mass of the external point source (galactic centre)
         extDist: the distance from the external point source"""
 
-        GravPot.append( [] )
-
-        for CumMass in GravPot[1]:
-            GravPot[-1].append( extDist * np.cbrt( CumMass / ( 3.0 * ( CumMass + extMass ) ) ) )
+        return extDist * np.cbrt( BHMass / ( 3.0 * ( BHMass + extMass ) ) )
 
 
-    def FindDistFromPot( self, GravPot, Val ):
-        """returns the distance for a certain value of a grav. potential
-        GravPot: the gravitational potential [[dist],[CumMass],[GravPot]] it is assumed to be sorted lower values and distances to the left
-        Val: the value to be found"""
+    def CalcJacobiConstants( self, data, GalCentrMass, GalCentrDist, BoundPartMass ):
+        """computes the Jacobi constant for all particles
+        data: the particle data
+        GalCentrMass: the mass of the galactic centre to be used
+        GalCentrDist: the distance to the galactic centre
+        BoundPartMass: the mass of particles bound to the BH + the BH mass"""
 
-        try:
-            nElem = BinSearch( GravPot[2], Val )
-        except ValueError as v:
-            raise RuntimeError( "Could not find correct position of potential" ) from v
+        HillRad = self.computeHillRadius( BoundPartMass, GalCentrMass, GalCentrDist )
 
-        if Val < GravPot[2][ nElem ] and nElem != 0:
-            factor = ( Val - GravPot[2][ nElem - 1 ])  / (GravPot[2][nElem] - GravPot[2][ nElem - 1 ])
-            dist = GravPot[0][nElem-1] + factor * ( GravPot[0][nElem] - GravPot[0][ nElem - 1 ] )
-            mass = GravPot[1][nElem-1] + factor * ( GravPot[1][nElem] - GravPot[1][ nElem - 1 ] )
-            return [dist, mass]
-        elif nElem != len( GravPot[0] ) - 1:
-            factor = ( Val - GravPot[2][ nElem ]) / (GravPot[2][nElem + 1] - GravPot[2][ nElem ])
-            dist = GravPot[0][ nElem ] + factor * ( GravPot[0][nElem + 1] - GravPot[0][ nElem ] )
-            mass = GravPot[1][ nElem ] + factor * ( GravPot[1][nElem + 1] - GravPot[1][ nElem ] )
-            return [dist, mass]
+        particleData = data.GetParticles()
 
-        return [GravPot[0][ nElem ], GravPot[1][ nElem ]]
+        BH_pos = data.GetBHPos()
+        BH_Coords = data.GetBHCoords()
+
+        totMass = BoundPartMass + GalCentrMass
+        InvTotMass = 1.0 / totMass
+
+        # compute the between the BH + known bound particles and the COM between it and the galactic centre
+        # since we are using a co-rotating coordinate system, we assume that the BH is on the positive x-axis and 0 is the COM of BH and galactic Centre
+        BP_Xrotframe = GalCentrDist * GalCentrMass * InvTotMass
+        # GC_Xrotframe = -GalCentrDist * BoundPartMass * InvTotMass
+
+        CJ = []
+
+        for nPart in range( len( particleData["x"] )):
+            if nPart == BH_pos:
+                CJ.append( float("NaN") )
+                continue
+
+            distPartBH = np.sqrt( Sq( particleData["x"][nPart] - particleData["x"][BH_pos] ) + Sq( particleData["y"][nPart] - particleData["y"][BH_pos] ) + Sq( particleData["z"][nPart] - particleData["z"][BH_pos] ) )
+
+            if distPartBH > HillRad:
+                CJ.append( float("NaN") )
+                continue
+
+            distPartGC = np.sqrt( Sq( particleData["x"][nPart] - particleData["x"][BH_pos] - GalCentrDist ) + Sq( particleData["y"][nPart] - particleData["y"][BH_pos] ) + Sq( particleData["z"][nPart] - particleData["z"][BH_pos] ) )
+            SqVrotsys = Sq( particleData["vx"][nPart] - particleData["vx"][BH_pos] ) + Sq( particleData["vy"][nPart] - particleData["vy"][BH_pos] ) + Sq( particleData["vz"][nPart] - particleData["vz"][BH_pos] )
+
+            CJ.append( ( Sq( particleData["x"][nPart] - BH_Coords[0] + BP_Xrotframe ) + Sq( particleData["y"][nPart] - BH_Coords[1] ) ) / Sq( GalCentrDist ) \
+                + GalCentrDist * InvTotMass * ( 2.0 * ( GalCentrMass / distPartGC + BoundPartMass / distPartBH ) - SqVrotsys ) )
+
+        return CJ
+
+
+    def ComputeBoundMass( self, data, GalCentrMass, GalCentrDist ):
+        """iteratively computes the mass bound to the BH
+        data: the particle data
+        GalCentrMass: the mass of the galactic centre to be used
+        GalCentrDist: the distance to the galactic centre"""
+
+        particleData = data.GetParticles()
+
+        BH_pos = data.GetBHPos()
+
+        BHMass = particleData["am"][BH_pos]
+        BoundPartMass = BHMass
+
+        epsilon = 0.01
+
+        for nIter in range( 100 ):
+            BoundPartMassOld = BoundPartMass
+
+            CJs = self.CalcJacobiConstants( data, GalCentrMass, GalCentrDist, BoundPartMass )
+
+            MassFactor = BoundPartMass / ( GalCentrMass + BoundPartMass )
+            CJL1 = 3.0 + pow( 9.0 * MassFactor, 0.666666666666 ) - 3.33333333333 * MassFactor
+
+            BoundPartMass = BHMass
+
+            for nPart in range( len( CJs ) ):
+                if CJs[nPart] > CJL1:
+                    BoundPartMass += particleData["am"][nPart]
+
+            if epsilon > abs( BoundPartMass - BoundPartMassOld ):
+                return BoundPartMass
+
+        raise RuntimeError( "cAccrMassFinder: ComputeBoundMass: Did not converge!" )

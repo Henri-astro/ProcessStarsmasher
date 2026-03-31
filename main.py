@@ -7,7 +7,7 @@ from src.findAccrMass import cAccrMassFinder
 def main():
     """the main function"""
 
-    # folder = "/home/henri/Research/StarSmasher/0kmsRp0"
+    folder = "/home/henri/Research/StarSmasher/0kmsRp0"
     #
     # MassFinder = cAccrMassFinder()
     #
@@ -16,9 +16,11 @@ def main():
     # plotter = cPlotter()
     # plotter.PlotMassOverTime( massOverTime )
 
-    #filelist = [ folder + "out" + str( num ).zfill(4) + ".sph" for num in range( 70 ) ]
+    filelist = [ folder + "/out" + str( num ).zfill(4) + ".sph" for num in range( 321 ) ]
 
-    filelist = [ "/home/henri/Research/StarSmasher/0kmsRp0/out0320.sph" ]
+    # filelist = [ "/home/henri/Research/StarSmasher/0kmsRp0/out0320.sph" ]
+
+    BoundMasses = []
 
     for entry in filelist:
 
@@ -39,13 +41,14 @@ def main():
 
         MassFinder = cAccrMassFinder()
 
-        MassFinder.computeHillRadius( GravPot, 4.1e6, 8.9e5 )
+        BoundMass = MassFinder.ComputeBoundMass( data, 4.1e6, 8.9e5 )
 
-        plotter = cPlotter()
+        print( BoundMass )
 
-        # plotter.PlotPointCloudXY( data )
-        # plotter.PlotDensity( data, True, Filename = entry.replace( ".sph", ".png" ) )
-        plotter.PlotGravPot( GravPot )
+        BoundMasses.append( BoundMass )
+
+    plotter = cPlotter()
+    plotter.PlotMassOverTime( BoundMasses )
 
 
 if __name__ == "__main__":

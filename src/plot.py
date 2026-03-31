@@ -83,13 +83,13 @@ class cPlotter():
         """plots the mass being accreted by the BH or part of the accretion disk over time
         MassOverTime: the data to be plotted"""
 
-        plt.plot( MassOverTime[0], MassOverTime[1] )
+        plt.plot( list( range( len(MassOverTime) ) ), MassOverTime )
 
         plt.axhline( 10.0, c="grey" )
 
-        plt.ylim( 0.0, 20.0 )
+        plt.ylim( 0.0, 30.0 )
 
-        plt.xlabel( "t [sim units]" )
+        plt.xlabel( "t [0.1 sim units]" )
         plt.ylabel( "$m_{\\rm BH} + m_{\\rm acc} [M_\\odot]$" )
 
         plt.savefig( "CumMassOverTime.png" )
