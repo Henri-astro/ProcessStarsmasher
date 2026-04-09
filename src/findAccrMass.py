@@ -94,7 +94,7 @@ class cAccrMassFinder():
                 CJ.append( float("NaN") )
                 continue
 
-            distPartGC = np.sqrt( Sq( particleData["x"][nPart] - particleData["x"][BH_pos] - GalCentrDist ) + Sq( particleData["y"][nPart] - particleData["y"][BH_pos] ) + Sq( particleData["z"][nPart] - particleData["z"][BH_pos] ) )
+            distPartGC = np.sqrt( Sq( particleData["x"][nPart] - particleData["x"][BH_pos] + GalCentrDist ) + Sq( particleData["y"][nPart] - particleData["y"][BH_pos] ) + Sq( particleData["z"][nPart] - particleData["z"][BH_pos] ) )
             SqVrotsys = Sq( particleData["vx"][nPart] - particleData["vx"][BH_pos] ) + Sq( particleData["vy"][nPart] - particleData["vy"][BH_pos] ) + Sq( particleData["vz"][nPart] - particleData["vz"][BH_pos] )
 
             CJ.append( ( Sq( particleData["x"][nPart] - BH_Coords[0] + BP_Xrotframe ) + Sq( particleData["y"][nPart] - BH_Coords[1] ) ) / Sq( GalCentrDist ) \
@@ -133,6 +133,6 @@ class cAccrMassFinder():
                     BoundPartMass += particleData["am"][nPart]
 
             if epsilon > abs( BoundPartMass - BoundPartMassOld ):
-                return BoundPartMass
+                return BoundPartMass, CJs
 
         raise RuntimeError( "cAccrMassFinder: ComputeBoundMass: Did not converge!" )

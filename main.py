@@ -1,7 +1,7 @@
-from src.readdata import cDataReader
 from src.plot import cPlotter
-from src.calc import cCalculator
-from src.findAccrMass import cAccrMassFinder
+from src.OnFileOperation import WorkOnFile
+
+from concurrent.futures import ProcessPoolExecutor
 
 
 def main():
@@ -20,32 +20,10 @@ def main():
 
     # filelist = [ "/home/henri/Research/StarSmasher/0kmsRp0/out0320.sph" ]
 
-    BoundMasses = []
 
-    for entry in filelist:
+    with ProcessPoolExecutor() as executor:
+        BoundMasses = list(executor.map(WorkOnFile, filelist))
 
-        dataReader = cDataReader( entry )
-
-        data = dataReader.GetData()
-
-        data.SetBoundaries( [[-15,15],[-15,15]] )
-
-        calculator = cCalculator()
-
-        calculator.SetBHPos( data )
-        # calculator.MakeDensityMeshXY( data, (1000,1000) )
-
-        calculator.ComputeGravPotBH( data )
-
-        GravPot = data.GetGravArBH()
-
-        MassFinder = cAccrMassFinder()
-
-        BoundMass = MassFinder.ComputeBoundMass( data, 4.1e6, 8.9e5 )
-
-        print( BoundMass )
-
-        BoundMasses.append( BoundMass )
 
     plotter = cPlotter()
     plotter.PlotMassOverTime( BoundMasses )

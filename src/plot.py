@@ -11,14 +11,28 @@ class cPlotter():
         pass
 
 
-    def PlotPointCloudXY( self, data ):
+    def PlotPointCloudXY( self, data, colour ):
         """plots the point cloud of the hydrodynamic simulations
         data: the dataclass"""
 
         particledata = data.GetParticles()
 
-        plt.scatter( particledata["x"], particledata["y"], c=particledata["am"], marker=".", s=0.1, cmap="RdYlBu" )
+        cutoff = 3.0014134096431455
+
+        Included = []
+
+        for particle in colour:
+            if particle > cutoff:
+                Included.append( 1.0 )
+            else:
+                Included.append( 0.0 )
+
+        plt.scatter( particledata["x"], particledata["y"], c=Included, marker=".", s=0.1, cmap="RdYlBu" )
         cbar = plt.colorbar()
+        plt.scatter( data.GetBHCoords()[0], data.GetBHCoords()[1], marker="o", facecolor='none', edgecolor='black' )
+
+        plt.xlim( left = -50, right = 50 )
+        plt.ylim( top = 50, bottom = -50 )
 
         plt.show()
 
