@@ -48,3 +48,39 @@ def SolveQuarticEquation( a, b ):
     for Sol in Sols:
         if Sol >= 0.0:
             return Sol
+
+
+def BinSearch( ordList, val ):
+    """searches for the closed element in an ordered list to the value val
+    orList: the ordered list to be searched
+    val: the value to be found
+    returns the index of the closest element"""
+
+    if val < ordList[0]:
+        return 0
+
+    if val > ordList[-1]:
+        return len( ordList ) - 1
+
+    size = int( len( ordList ) / 2 )
+    nElem = size
+
+    while size > 1:
+        size = int( size / 2 )
+
+        if val < ordList[ nElem ]:
+            nElem -= size
+        else:
+            nElem += size
+
+    dist = abs( val - ordList[nElem] )
+
+    if ( nElem > 0 and ordList[nElem - 1] > ordList[nElem] ) or ( nElem < len( ordList ) - 1 and ordList[nElem + 1] < ordList[nElem] ):
+        raise ValueError( "List is not sorted!" )
+
+    if nElem > 0 and dist > abs( val - ordList[nElem - 1] ):
+        nElem -= 1
+    elif nElem < len( ordList ) - 1 and dist > abs( val - ordList[nElem + 1] ):
+        nElem += 1
+
+    return nElem

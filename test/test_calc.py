@@ -53,5 +53,7 @@ def test_GetTemperature():
 
     calculator = cCalculator()
 
-    assert 26170741.24839331 == calculator.GetTemperature( data, [0.0,0.0,0.0] )
-    assert 16637.923 == pytest.approx( calculator.GetTemperature( data, [2.81,0.0,0.0] ))
+    Res = calculator.GetTemperature( data, [[0.0,0.0,0.0], [2.81,0.0,0.0]] )
+
+    assert 26170741.24839331 == Res[0]
+    assert 16637.923 == pytest.approx( Res[1] )

@@ -40,3 +40,19 @@ def test_SolveQuarticEquation():
             a = -Sq( Sq( x ))-b * x
 
             assert x == pytest.approx( SolveQuarticEquation( a,b ))
+
+
+def test_BinSearch():
+
+    ordList = [ 0.5, 1.0, 1.2, 1.6, 2.4, 5.3, 6.4, 7.8 ]
+
+    assert 2 == BinSearch( ordList, 1.3 )
+    assert 0 == BinSearch( ordList, 0.4 )
+    assert 5 == BinSearch( ordList, 5.3 )
+    assert 6 == BinSearch( ordList, 6.7 )
+    assert 7 == BinSearch( ordList, 8.0 )
+
+    ordList2 = [-200.1092296925105, -100.14117291103, -50.141772843240915, -25.184997615714558, -12.857599764304796, -7.391007731301789, -8.234084570718553, -4.413315769697733, -2.206658085773392, -1.1033290428880982]
+
+    with pytest.raises( ValueError, match = "List is not sorted!" ):
+        BinSearch( ordList2, -4.5 )

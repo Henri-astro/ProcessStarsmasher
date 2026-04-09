@@ -25,43 +25,116 @@ class cCalculator():
                 data.SetBHCoords( [particleData["x"][nPart], particleData["y"][nPart], particleData["z"][nPart]] )
 
 
+    def GetDensityAtPoints( self, data, points ):
+        """computes the density for a given list of points
+        data: the data structure
+        points: a list of points [x,y,z] at which the density is to be computed"""
+
+        return self.GetValsAtPoints( data, ["rho"], points )["rho"]
+
+
+    def GetValsAtPoints( self, data, fields, points ):
+        """computes the values for the given fields at a given list of points
+        data: the data structure
+        fields: the fields for which the values are to be computed
+        points: a list of points [x,y,z] at which the density is to be computed"""
+
+        # looking through all points takes time, therefore I want to compute the minimum and maximum coordinates in pre-processing
+        # to quickly exclude points too far from the point cloud
+        minVals = points[0].copy()
+        maxVals = points[0].copy()
+
+        for point in points:
+            for nCoord in range( 3 ):
+                if minVals[ nCoord ] > point[ nCoord ]:
+                    minVals[ nCoord ] = point[ nCoord ]
+                elif maxVals[ nCoord ] < point[ nCoord ]:
+                    maxVals[ nCoord ] = point[ nCoord ]
+
+        # detailed calculations
+
+        Res = {}
+
+        for field in fields:
+            Res[field] = [ 0 for point in points ]
+
+        header = data.GetHeader()
+        particleData = data.GetParticles()
+
+        CoordNames = [ "x", "y", "z" ]
+
+        for nPart in range( header["ntot"] ):
+            #exclude the BH
+            if nPart == data.GetBHPos():
+                continue
+
+            MaxDist = 2.0 * particleData["hp"][nPart]
+
+            #exclude particles too far away
+            skip = False    # helper variable to determine if this particle should be skipped
+
+            for nCoord in range( 3 ):
+                if particleData[CoordNames[nCoord]][nPart] + MaxDist < minVals[nCoord]:
+                    skip = True
+                    break
+
+                if particleData[CoordNames[nCoord]][nPart] - MaxDist > maxVals[nCoord]:
+                    skip = True
+                    break
+
+            if skip:
+                continue
+
+            #use the remaining particles with points
+            for nPoint in range( len( points ) ):
+                SqDist = Sq( particleData["x"][nPart] - points[ nPoint ][0] ) + Sq( particleData["y"][nPart] - points[ nPoint ][1] ) + Sq( particleData["z"][nPart] - points[ nPoint ][2] )
+
+                if SqDist > Sq( MaxDist ):
+                    continue
+
+                DensPart = particleData["am"][nPart] * self.GetKernelValue( math.sqrt( SqDist ), particleData["hp"][nPart] )
+                RelDensPart = DensPart / particleData["rho"][nPart]
+
+                for field in fields:
+                    if field == "rho":
+                        Res[field][nPoint] += DensPart
+                    else:
+                        Res[field][nPoint] += RelDensPart * particleData[field][nPart]
+
+        return Res
+
+
+    def GetDensity( self, data, pos ):
+        """computes the density of the star at the point 'pos'
+        data: the data structure
+        pos: the position [x,y,z] at which the density is to be determined"""
+
+        return self.GetDensityAtPoints( data, [pos] )[0]
+
+
     def MakeDensityMeshXY( self, data, size, z=0 ):
         """a function to transform the pointcloud into a density map
         data: the data structure
         size: the desired size of the density map"""
 
-        header = data.GetHeader()
-        particleData = data.GetParticles()
         bounds = data.GetBoundaries()
 
         CellSizeX = ( bounds[0][1] - bounds[0][0] ) / size[0]
         CellSizeY = ( bounds[1][1] - bounds[1][0] ) / size[1]
-        SqCell = CellSizeX * CellSizeY
 
-        Mesh = [[0] * size[0] for n in range( size[1] )]
+        Coords = []
 
-        for nPart in range( header["ntot"] ):
-            if nPart == data.GetBHPos():
-                continue
+        for nX in range( size[0] ):
+            for nY in range( size[1] ):
+                Coords.append( [ bounds[0][0] + ( nX + 0.5 ) * CellSizeX, bounds[1][0] + ( nY + 0.5 ) * CellSizeY, z ] )
 
-            PosX = int( ( particleData["x"][nPart] - bounds[0][0] ) / CellSizeX )
-            PosY = int( ( particleData["y"][nPart] - bounds[1][0] ) / CellSizeY )
+        Densities = self.GetDensityAtPoints( data, Coords )
 
-            MaxDist = 2.0 * particleData["hp"][nPart]      #the distance up to which the particle affects the cells
+        Mesh = [ [] for nY in range( size[1] ) ]
 
-            #exclude particle too far away from z = 0
-            if Sq( particleData["z"][nPart] - z ) > Sq( MaxDist ):
-                continue
-
-            for CellX in range( PosX - int( MaxDist / CellSizeX ) - 1, PosX + int( MaxDist / CellSizeX ) + 1 ):
-                if CellX >= size[0] or CellX < 0:
-                    continue
-                for CellY in range( PosY - int( MaxDist / CellSizeY ) - 1, PosY + int( MaxDist / CellSizeY ) + 1 ):
-                    if CellY >= size[1] or CellY < 0:
-                        continue
-
-                    SqDist = Sq( particleData["x"][nPart] - ( bounds[0][0] + ( CellX + 0.5 ) * CellSizeX )) + Sq( particleData["y"][nPart] - ( bounds[1][0] + ( CellY + 0.5 ) * CellSizeY )) + Sq( particleData["z"][nPart] - z )
-                    Mesh[CellY][CellX] += particleData["am"][nPart] * self.GetKernelValue( math.sqrt( SqDist ), particleData["hp"][nPart] )
+        for nX in range( size[0] ):
+            for nY in range( size[1] ):
+                Mesh[nY].append( Densities[ size[0]*nY + nX ] )
 
         data.SetDensMap( Mesh )
 
@@ -108,26 +181,6 @@ class cCalculator():
             return 0.0
 
 
-    def GetDensity( self, data, pos ):
-        """computes the density of the star at the point 'pos'
-        data: the data structure
-        pos: the position [x,y,z] at which the density is to be determined"""
-
-        particleData = data.GetParticles()
-
-        rho = 0
-
-        for nPart in range( len( particleData["x"] )):
-            SqrDist = Sq( particleData["x"][nPart] - pos[0] ) + Sq( particleData["y"][nPart] - pos[1] ) + Sq( particleData["z"][nPart] - pos[2] )
-
-            if SqrDist < 4.0 * Sq( particleData["hp"][nPart] ):
-                Dist = math.sqrt( SqrDist )
-
-                rho += particleData["am"][nPart] * self.GetKernelValue( Dist, particleData["hp"][nPart] )
-
-        return rho
-
-
     def GetFieldValue( self, data, pos, field_value ):
         """computes the value for a component of a vector field from the data
         data: the data structure
@@ -149,33 +202,97 @@ class cCalculator():
         return val
 
 
-    def GetTemperature( self, data, pos ):
+    def GetTemperature( self, data, points ):
         """computes the temperature at the given coordinates
         data: the data structure
-        pos: the position [x,y,z] at which the density is to be determined"""
+        points: the coordinates [x,y,z] at which the density is to be determined"""
 
         # simulation units to cgs
         munit=1.9891e33        # number of g in unit of mass.  Use 1.9891e33 if want solar mass.
         runit=6.9599e10        # number of cm in the unit of length.  Use 6.9599e10 if want solar radius.
 
+        Temps = []             # array for the temperatures in K
+
         #get all the variables from the data
-        dens = self.GetDensity( data, pos )
-        denscgs = dens * munit / Cube( runit )
-        u = self.GetFieldValue( data, pos, "u" )
-        ucgs = u * G_CGS * munit / runit
-        meanmolecularmass = self.GetFieldValue( data, pos, "meanmolecular" )
+        CompVals = self.GetValsAtPoints( data, ["rho", "u", "meanmolecular"], points )
 
-        #some more constants
-        boltz = 1.380658e-16    # boltzman constant in erg/kelvin
-        c = 2.997924580e10      # speed of light in cm/sec
-        planck = 6.6260755e-27  # Planck constant in gram*cm**2/sec
-        sigma = Sq( math.pi ) * boltz * Cube( boltz * 2.0 * math.pi / planck) / ( 60.0 * Sq( c ))   # the Stephan Bolztman constant
+        for nPoint in range( len( points )):
 
-        # u = u_gas + u_rad with u_gas = 1/(gamma - 1) k_B T / ( mu m_H ) and u_rad = 4 sigma/ (c rho) T^4
-        # for a monoatomic gas gamma = 5/3 => 1/(gamme -1) = 1.5
-        # this gives us an equation u = a T + b T^4 with:
-        a = 1.5 * boltz / ( meanmolecularmass )
-        b = 4.0 * sigma / ( c * denscgs )
+            dens = CompVals["rho"][nPoint]
+            denscgs = dens * munit / Cube( runit )
+            u = CompVals["u"][nPoint]
+            ucgs = u * G_CGS * munit / runit
+            meanmolecularmass = CompVals["meanmolecular"][nPoint]
+
+            #some more constants
+            boltz = 1.380658e-16    # boltzman constant in erg/kelvin
+            c = 2.997924580e10      # speed of light in cm/sec
+            planck = 6.6260755e-27  # Planck constant in gram*cm**2/sec
+            sigma = Sq( math.pi ) * boltz * Cube( boltz * 2.0 * math.pi / planck) / ( 60.0 * Sq( c ))   # the Stephan Bolztman constant
+
+            # u = u_gas + u_rad with u_gas = 1/(gamma - 1) k_B T / ( mu m_H ) and u_rad = 4 sigma/ (c rho) T^4
+            # for a monoatomic gas gamma = 5/3 => 1/(gamme -1) = 1.5
+            # this gives us an equation u = a T + b T^4 with:
+            a = 1.5 * boltz / ( meanmolecularmass )
+            b = 4.0 * sigma / ( c * denscgs )
+
+            Temps.append( SolveQuarticEquation( -ucgs / b, a / b ) )
 
         # it should be noted that a, b and u are all positive, which means that we expect only one positive solution for the temperature (a T + b T^4 is increasing monotonically for T > 0)
-        return SolveQuarticEquation( -ucgs / b, a / b )
+        return Temps
+
+
+    def ComputeGravPotBH( self, data ):
+        """computes the gravitational potential around the BH as a function of distance from the BH
+        data: the data structure
+        This function assumes a late stage of the simulation in which the material has circularised around the BH"""
+
+        # compute the mass of the shell around the BH
+        particleData = data.GetParticles()
+
+        BH_mass = particleData["am"][ data.GetBHPos() ]
+        BH_Coords = data.GetBHCoords()
+
+        # we assume circular simmetry, however, since the disc can have some structure we choose points from 6 directions ( -x, +x, -y, +y, -z, +z )
+        # since the density gradient is going to be biggest close to the BH we choose a logarithmic distribution of distances
+
+        dists = [0.05 * pow(2.0, i) for i in range( 10 )]    #distance from the BH in Rsun
+
+        Coords = []
+
+        for dist in dists:
+            for Dir in range(3):
+                NewCoords = BH_Coords.copy()
+                NewCoords[Dir] += dist
+                Coords.append( NewCoords )
+
+                NewCoords = BH_Coords.copy()
+                NewCoords[Dir] -= dist
+                Coords.append( NewCoords )
+
+        # compute the densities for the resulting point cloud
+        RawDensities = self.GetDensityAtPoints( data, Coords )
+
+        # every 6 points give the average density of a sphere
+        factor = 1.0 / 6.0
+
+        Densities = []
+
+        for nDist in range( len( dists ) ):
+            dens = sum( RawDensities[ 6*nDist: 6*( nDist + 1 ) ] )
+            Densities.append( dens * factor )
+
+        # use the densities to compute the commulative mass
+        ftpi = 4.0 / 3.0 * math.pi
+
+        CumMass = [ BH_mass + ftpi * Densities[0] * Cube( dists[0] ) ]      # in Msun
+
+        for nDist in range( 1, len( dists ) ):
+            CumMass.append( CumMass[-1] + ftpi * Densities[nDist] * ( Cube( dists[nDist] ) - Cube( dists[nDist-1] ) ) )
+
+        GravPot = []
+
+        for nDist in range( len( dists ) ):
+            GravPot.append( -CumMass[nDist] / dists[nDist] )
+
+        data.SetGravArBH( [ dists, CumMass, GravPot ] )

@@ -1,32 +1,32 @@
-from src.readdata import cDataReader
 from src.plot import cPlotter
-from src.calc import cCalculator
+from src.OnFileOperation import WorkOnFile
+
+from concurrent.futures import ProcessPoolExecutor
 
 
 def main():
     """the main function"""
 
-    #filelist = [ folder + "out" + str( num ).zfill(4) + ".sph" for num in range( 70 ) ]
+    folder = "/home/henri/Research/StarSmasher/0kmsRp0"
+    #
+    # MassFinder = cAccrMassFinder()
+    #
+    # massOverTime = MassFinder.ComputeAccretedMass( folder )
+    #
+    # plotter = cPlotter()
+    # plotter.PlotMassOverTime( massOverTime )
 
-    filelist = [ "out0320.sph" ]
+    filelist = [ folder + "/out" + str( num ).zfill(4) + ".sph" for num in range( 321 ) ]
 
-    for entry in filelist:
+    # filelist = [ "/home/henri/Research/StarSmasher/0kmsRp0/out0320.sph" ]
 
-        dataReader = cDataReader( entry )
 
-        data = dataReader.GetData()
+    with ProcessPoolExecutor() as executor:
+        BoundMasses = list(executor.map(WorkOnFile, filelist))
 
-        data.SetBoundaries( [[-18,15],[-15,15]] )
 
-        calculator = cCalculator()
-
-        calculator.SetBHPos( data )
-        calculator.MakeDensityMeshXY( data, (1000,1000) )
-
-        plotter = cPlotter()
-
-        # plotter.PlotPointCloudXY( data )
-        plotter.PlotDensity( data, True, Filename = entry.replace( ".sph", ".png" ) )
+    plotter = cPlotter()
+    plotter.PlotMassOverTime( BoundMasses )
 
 
 if __name__ == "__main__":
