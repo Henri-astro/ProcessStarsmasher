@@ -115,7 +115,8 @@ class cCalculator():
     def MakeDensityMeshXY( self, data, size, z=0 ):
         """a function to transform the pointcloud into a density map
         data: the data structure
-        size: the desired size of the density map"""
+        size: the desired size of the density map
+        z: the z-plane to be used"""
 
         bounds = data.GetBoundaries()
 
@@ -137,6 +138,72 @@ class cCalculator():
                 Mesh[nY].append( Densities[ size[0]*nY + nX ] )
 
         data.SetDensMap( Mesh )
+
+
+    def ComputeProjectedDensity( self, data, Resolution, direction ):
+        """computes the projected density of the star
+        data: the data to work on
+        Resolution: the resolution to be used [pixel/Rsun]
+        direction: the direction the map is looked at "x", "y", and "z" are valid inputs, "x" means that the resulting image will show the y-z-plane"""
+
+        bounds = data.GetBoundaries()
+
+        Size = []
+
+        for nDim in range( len( bounds ) ):
+            Size.append( int(( bounds[nDim][1] - bounds[nDim][0] ) * Resolution + 0.5 ))
+
+        CellSize = 1.0 / Resolution
+
+        Coords = []
+
+        for nX in range( Size[0] ):
+            for nY in range( Size[1] ):
+                for nZ in range( Size[2] ):
+                    Coords.append( [ bounds[0][0] + nX * CellSize, bounds[1][0] + nY * CellSize, bounds[2][0] + nZ * CellSize ] )
+
+        print( "The number of Coords is:" + str( len( Coords ) ) )
+
+        Densities = self.GetDensityAtPoints( data, Coords )
+
+        Mesh = self.buildMeshFromVector( Densities, Size, CellSize, direction )
+
+        data.SetDensMap( Mesh )
+
+
+    def buildMeshFromVector( self, DensVector, Size, CellSize, direction ):
+        """builds a projected density mesh from a vector containing all 3 dimensions
+        DensVector: the vector containing the densities sorted by x times y times z
+        Size: the number of cells [x,y,z]
+        CellSize: the edge length of a cell in Rsun
+        direction: the direction the map is looked at "x", "y", and "z" are valid inputs, "x" means that the resulting image will show the y-z-plane"""
+
+        DirNumber = 0       # the number of the direction
+
+        if direction == "x":
+            DirNumber = 0
+        elif direction == "y":
+            DirNumber = 1
+        elif direction == "z":
+            DirNumber = 2
+        else:
+            raise ValueError( "cCalculator: buildMeshFromVector: Invalid direction!" )
+
+        Mesh = [ [ 0 for nDir2 in range( Size[ (DirNumber + 2)%3 ] ) ] for nDir in range( Size[ (DirNumber + 1)%3 ] ) ]
+
+        for nElem in DensVector:
+            TDCoord = [ int( nElem / (Size[1] * Size[2]) ), int( nElem / Size[2] )%Size[1], nElem % Size[2] ]
+
+            Line = TDCoord[ ( DirNumber + 1 ) % 3 ]
+            Col = TDCoord[ ( DirNumber + 2 ) % 3 ]
+
+            Mesh[Line][Col] += DensVector[nElem]
+
+        for nLine in range( len( Mesh ) ):
+            for nCol in range( len( Mesh ) ):
+                Mesh[nLine][nCol] *= CellSize
+
+        return Mesh
 
 
     def GetKernelValue( self, Dist, h ):
