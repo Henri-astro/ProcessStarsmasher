@@ -4,6 +4,9 @@ import pycuda.autoinit
 from pycuda.compiler import SourceModule
 
 
+location_WendKernelVals = "resources/projWendlandKernel.txt"
+
+
 class cCudaCalculator():
     """does all the calculations that are to be moved to the gpu"""
 
@@ -29,6 +32,26 @@ class cCudaCalculator():
 
         self.__mod = SourceModule(kernel_code)
 
+        #load the data for the projected Wendland Kernel
+        WendlandFile = open( location_WendKernelVals, "r" )
+
+        q = []          # the q value given in the file
+        KernelVal = []  # the value for the projected kernel given in the file
+
+        while line := WendlandFile.readline():
+            vals = line.split()
+            q.append( np.float32( vals[0] ) )
+            KernelVal.append( np.float32( vals[1] ) )
+
+        WendlandFile.close()
+
+        KernelVal = np.stack( KernelVal, axis = 0 ).astype(np.float32)
+
+        self.__d_WendlandVals = cuda.mem_alloc( KernelVal.nbytes )
+        cuda.memcpy_htod(self.__d_WendlandVals, KernelVal)
+
+        self.__WendKernelStepSize = np.float32( q[1] - q[0] )
+
 
     def CalcProjectedDensity( self, data ):
         """computes the values for the projected density in x-y
@@ -53,7 +76,7 @@ class cCudaCalculator():
         threads = int( 256 )
         blocks = int(( self.__outputsize + threads - 1) / threads )
 
-        compute_kernel( d_data, np.int32( len( gpu_data ) * len( gpu_data[0] ) ), d_output, self.__outputsize, self.__d_bounds, np.int32( 6 ), np.int32( self.__res ), np.int32( self.__z_res ), block=(threads, 1, 1), grid=(blocks, 1) )
+        compute_kernel( d_data, np.int32( len( gpu_data ) * len( gpu_data[0] ) ), d_output, self.__outputsize, self.__d_bounds, np.int32( 6 ), np.int32( self.__res ), self.__d_WendlandVals, self.__WendKernelStepSize, block=(threads, 1, 1), grid=(blocks, 1) )
 
         #read output data
         cuda.memcpy_dtoh(output, d_output)

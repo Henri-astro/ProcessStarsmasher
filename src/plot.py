@@ -2,6 +2,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 import matplotlib.font_manager as fm
+from matplotlib.colors import LinearSegmentedColormap
 
 import numpy as np
 
@@ -81,6 +82,8 @@ class cPlotter():
         densitymap = data.GetDensMap()
         boundaries = data.GetBoundaries()
 
+        textsize = 12
+
         dpi = 100
 
         fig = plt.figure(figsize=(len(densitymap[0])/dpi, len(densitymap)/dpi), dpi=dpi)
@@ -89,8 +92,18 @@ class cPlotter():
         fig.patch.set_facecolor('black')
         ax.set_facecolor('black')
 
+        #make colourmap
+        base = plt.get_cmap('RdYlBu')
+
+        new_cmap = LinearSegmentedColormap.from_list(
+            'RdYlBu_black',
+            ['black', base(0.0), base(0.2), base(0.4), base(0.6), base(0.8), base(1.0)]
+        )
+
         # Use imshow instead of pcolormesh for exact pixel mapping
-        c = ax.imshow(densitymap, cmap='RdYlBu', norm=LogNorm(vmin = 1e-8, vmax = 3e1), interpolation='nearest', extent=[boundaries[0][0], boundaries[0][1], boundaries[1][0], boundaries[1][1]], origin="lower" )
+        c = ax.imshow(densitymap, cmap=new_cmap, norm=LogNorm(vmin = 1e-8, vmax = 3e1), interpolation='nearest', extent=[boundaries[0][0], boundaries[0][1], boundaries[1][0], boundaries[1][1]], origin="lower" )
+
+        ax.autoscale(False)
 
         if hasBH:
             BHCoords = data.GetBHCoords()
@@ -100,23 +113,23 @@ class cPlotter():
 
         # Add colorbar (floating inside)
         # Manually add colorbar axes (does NOT affect main image)
-        cax = fig.add_axes([0.85, 0.3, 0.03, 0.6])  # [x, y, width, height]
+        cax = fig.add_axes([0.89, 0.35, 0.03, 0.6])  # [x, y, width, height]
         cbar = fig.colorbar(c, cax=cax, fraction=0.046, pad=-0.04)
-        cbar.ax.tick_params(labelsize=8, colors=textcolour)
+        cbar.ax.tick_params(labelsize=textsize, colors=textcolour)
         cbar.outline.set_edgecolor(textcolour)
 
-        cbar.set_label( "$\\rho [M_\\odot/R_\\odot^2]$", fontsize=8, color = textcolour )
+        cbar.set_label( "$\\rho [M_\\odot/R_\\odot^2]$", fontsize=textsize, color = textcolour )
 
         #set scalebar
-        fontprops = fm.FontProperties(size=8)
+        fontprops = fm.FontProperties(size=textsize)
 
         scalebar = AnchoredSizeBar(
             ax.transData,     # use data coordinates
-            1,               # length of the bar (in your data units!)
-            '1 $R_\\odot$',       # label
+            5,               # length of the bar (in your data units!)
+            '5 $R_\\odot$',       # label
             loc='lower right',
             pad=0.3,
-            bbox_to_anchor=(0.89, 0.03),   # (x, y) in axes coords
+            bbox_to_anchor=(0.95, 0.03),   # (x, y) in axes coords
             bbox_transform=ax.transAxes,
             borderpad=0.0,
             frameon=False,
@@ -127,19 +140,20 @@ class cPlotter():
 
         ax.add_artist(scalebar)
 
-        #add credit line
+        # add credit line
         ax.text(
             0.02, 0.02,                      # position (relative)
             "Credit: Henriette Wirth, Jaroslav Hass, Jamie Lombardi,\nTereza Jerabkova and Pavel Kroupa (2026)",        # multiline text
             transform=ax.transAxes,          # <-- key part
             color=textcolour,
-            fontsize=8,
+            fontsize=textsize,
             va='bottom',
             ha='left'
         )
 
         #save file
         plt.savefig(Filename, dpi=dpi)
+        plt.close( fig )
 
 
     def PlotGravPot( self, inputVals ):

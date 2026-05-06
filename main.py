@@ -12,11 +12,11 @@ def main():
 
     Folder = "/home/henri/Research/StarSmasher/100ZAMS2000kms"
 
-    boundaries = [[-32,32],[-18,18],[-15,15]]
+    boundaries = [[-32,32],[-18,18],[-30,30]]
 
-    CudaCalculator = cCudaCalculator( boundaries, 10, 2 )
+    CudaCalculator = cCudaCalculator( boundaries, 20, 2 )
 
-    for nFile in range( 996 ):
+    for nFile in range( 120 ): #996
 
         FileName = Folder + "/out" + str( nFile ).zfill(4) + ".sph"
 
