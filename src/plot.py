@@ -4,6 +4,8 @@ from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 import matplotlib.font_manager as fm
 from matplotlib.colors import LinearSegmentedColormap
 
+from src.calc import cCalculator
+
 import numpy as np
 
 
@@ -113,7 +115,7 @@ class cPlotter():
 
         # Add colorbar (floating inside)
         # Manually add colorbar axes (does NOT affect main image)
-        cax = fig.add_axes([0.89, 0.35, 0.03, 0.6])  # [x, y, width, height]
+        cax = fig.add_axes([0.89, 0.3, 0.03, 0.6])  # [x, y, width, height]
         cbar = fig.colorbar(c, cax=cax, fraction=0.046, pad=-0.04)
         cbar.ax.tick_params(labelsize=textsize, colors=textcolour)
         cbar.outline.set_edgecolor(textcolour)
@@ -143,11 +145,36 @@ class cPlotter():
         # add credit line
         ax.text(
             0.02, 0.02,                      # position (relative)
-            "Credit: Henriette Wirth, Jaroslav Hass, Jamie Lombardi,\nTereza Jerabkova and Pavel Kroupa (2026)",        # multiline text
+            "Credit: Henriette Wirth, Jaroslav Haas, Jamie Lombardi,\nTereza Jerabkova and Pavel Kroupa (2026)",        # multiline text
             transform=ax.transAxes,          # <-- key part
             color=textcolour,
             fontsize=textsize,
             va='bottom',
+            ha='left'
+        )
+
+        #time
+        ax.text(
+            0.95, 0.95,                      # position (relative)
+            "t = " + "{:.0f}".format( data.GetHeader()["t"] * 0.443 ) + " h",        # multiline text
+            transform=ax.transAxes,          # <-- key part
+            color=textcolour,
+            fontsize=textsize,
+            va='top',
+            ha='right'
+        )
+
+        #initial masses and relative velocities
+        # calculator = cCalculator()
+        # vrel = calculator.CalcVrel( data )
+
+        ax.text(
+            0.02, 0.95,                      # position (relative)
+            "$M_\\mathrm{\\ast}^\\mathrm{ini} = 100 M_\\odot$\n$M_\\mathrm{BH}^\\mathrm{ini} = 10 M_\\odot$\n\n$v_\\mathrm{rel} = 2700$ km/s",        # multiline text
+            transform=ax.transAxes,          # <-- key part
+            color=textcolour,
+            fontsize=textsize,
+            va='top',
             ha='left'
         )
 

@@ -25,6 +25,27 @@ class cCalculator():
                 data.SetBHCoords( [particleData["x"][nPart], particleData["y"][nPart], particleData["z"][nPart]] )
 
 
+    def SetStarPos( self, data ):
+        """sets the position of the star to the densest particle that is not a BH
+        data: the data structure"""
+
+        header = data.GetHeader()
+        particleData = data.GetParticles()
+
+        dens = 0
+        Pos = -1
+
+        for nPart in range( header["ntot"] ):
+            if nPart == data.GetBHPos():
+                continue
+
+            if particleData["rho"][nPart] > dens:
+                dens = particleData["rho"][nPart]
+                Pos = nPart
+
+        data.SetStarPos( Pos )
+
+
     def GetDensityAtPoints( self, data, points ):
         """computes the density for a given list of points
         data: the data structure
@@ -363,3 +384,15 @@ class cCalculator():
             GravPot.append( -CumMass[nDist] / dists[nDist] )
 
         data.SetGravArBH( [ dists, CumMass, GravPot ] )
+
+
+    def CalcVrel( self, data ):
+        """computes the relative velocity between star and BH
+        data: the data structure"""
+
+        BHPos = data.GetBHPos()
+        StarPos = data.GetStarPos()
+
+        particleData = data.GetParticles()
+
+        return math.sqrt( Sq( particleData["vx"][BHPos] - particleData["vx"][StarPos] ) + Sq( particleData["vy"][BHPos] - particleData["vy"][StarPos] ) + Sq( particleData["vz"][BHPos] - particleData["vz"][StarPos] ) )

@@ -11,6 +11,7 @@ class cData():
         self.__BHPos = None             # the position of the black hole (if any)
         self.__BHCoords = None          # the coordinates x,y,z of the BH
         self.__GravArBH = None          # the commulative mass and gravitational potential around the BH
+        self.__StarPos = None
 
 
     def GetHeader( self ):
@@ -35,6 +36,14 @@ class cData():
 
     def GetBHPos( self ):
         return self.__BHPos
+
+
+    def SetStarPos( self, StarPos ):
+        self.__StarPos = StarPos
+
+
+    def GetStarPos( self ):
+        return self.__StarPos
 
 
     def SetBHCoords( self, BHCoords ):
