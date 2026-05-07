@@ -14,9 +14,9 @@ def main():
 
     boundaries = [[-32,32],[-18,18],[-30,30]]
 
-    CudaCalculator = cCudaCalculator( boundaries, 20, 2 )
+    CudaCalculator = cCudaCalculator( boundaries, 20 )
 
-    for nFile in range( 996 ): #996
+    for nFile in range( 996 ):
 
         FileName = Folder + "/out" + str( nFile ).zfill(4) + ".sph"
 

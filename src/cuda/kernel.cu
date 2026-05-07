@@ -1,5 +1,4 @@
 #include <math_constants.h>
-#include <math.h>
 
 
 #define SQ( x ) ((x) * (x))
@@ -32,7 +31,7 @@ __device__ float WendlandKernel( float dist, float h )
 // returns the result of the kernel
 __device__ float ProjWendlandKernel( float dist, float h, float* LookupTable, float ElementDist )
 {
-    float factor = 495.0 / ( 256.0 * CUDART_PI * CUBE( h ) );
+    float factor = 495.0 / ( 256.0 * CUDART_PI * SQ( h ) );
     float q = dist / h;
 
     if( q < 2.0 )
@@ -54,43 +53,52 @@ __device__ float ProjWendlandKernel( float dist, float h, float* LookupTable, fl
 // bounds: the array that stores the boundaries
 // bound_size: the size of the boundaries
 // res: the desired resolution [px/R_sun]
+// WendLookupTable: the location at which the lookup table for the projected Wendland Kernel is stored
+// ElementDist: the spacial distance between two elements in the lookup table
 extern "C"
 __global__ void compute_proj_density_xy( float* data, int data_size, float* output, int output_size, float *bounds, int bound_size, int res, float* WendLookupTable, float ElementDist )
 {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
 
-    int numPixX = res * ( bounds[1] - bounds[0] );
-    int numPixY = res * ( bounds[3] - bounds[2] );
+    int lenColumn = data_size / 4;
 
-    int xPos = i / numPixY;
-    int yPos = i % numPixY;
+    float XCoord = data[i];
+    float YCoord = data[lenColumn + i];
 
-    if( xPos > numPixX )
-        return;
+    int XPos = int(( XCoord - bounds[0] ) * res + 0.5);
+    int YPos = int(( YCoord - bounds[2] ) * res + 0.5);
 
-    float distPoint = 1.0 / res;        // the distance between pixels [Rsun]
+    float ValDist = 2.0 * data[ 3 * lenColumn + i ];   // the distance from the point that is affected by the sph particle
+    int DistPx = int( ValDist * res + 1 );
 
-    int lenColumn = data_size / 5;
+    int numPixX = int( res * ( bounds[1] - bounds[0] ));
+    int numPixY = int( res * ( bounds[3] - bounds[2] ));
 
-    float SumDensity = 0;               // the sum of all the densities along the z-axis
+    int StartPosX = XPos - DistPx;
+    int EndPosX = XPos + DistPx + 1;
 
-    float Coord[2] = { bounds[0] + xPos * distPoint, bounds[2] + yPos * distPoint };
+    if( 0 > StartPosX )
+        StartPosX = 0;
 
-    for( int nPoint = 0; nPoint < lenColumn; nPoint++ )
+    if( EndPosX > numPixX )
+        EndPosX = numPixX;
+
+    for( int nX = StartPosX; nX < EndPosX; ++nX )
     {
-        //ignore points that are out of range
-        if(( bounds[0] > data[nPoint] ) || ( bounds[1] < data[nPoint] ) || ( bounds[2] > data[lenColumn + nPoint] ) || ( bounds[3] < data[lenColumn + nPoint] ) )
-            continue;
+        int StartPosY = YPos - sqrtf( SQ( DistPx ) - SQ( nX - XPos ) );
+        int EndPosY = YPos + sqrtf( SQ( DistPx ) - SQ( nX - XPos ) ) + 1;
 
-        //compute if the point is close enough to be considered
-        float distSq = SQ( Coord[0] - data[nPoint] ) + SQ( Coord[1] - data[lenColumn + nPoint] );
+        if( 0 > StartPosY )
+            StartPosY = 0;
 
-        if( distSq > 4.0 * SQ( data[ 4 * lenColumn + nPoint ] ))
-            continue;
+        if( EndPosY > numPixY )
+            EndPosY = numPixY;
 
-        //compute the density at this point
-        SumDensity += data[3* lenColumn + nPoint] * ProjWendlandKernel( sqrt( distSq ), data[ 4 * lenColumn + nPoint ], WendLookupTable, ElementDist );
+        for( int nY = StartPosY; nY < EndPosY; ++nY )
+        {
+            float distSq = float( SQ( nX - XPos ) + SQ( nY - YPos )) / SQ( res );
+            float LineDens = data[2* lenColumn + i] * ProjWendlandKernel( sqrtf( distSq ), data[ 3 * lenColumn + i ], WendLookupTable, ElementDist );
+            atomicAdd( output + ( nX * numPixY + nY ), LineDens );
+        }
     }
-
-    output[i] = SumDensity;
 }

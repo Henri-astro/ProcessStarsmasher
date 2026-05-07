@@ -10,7 +10,7 @@ location_WendKernelVals = "resources/projWendlandKernel.txt"
 class cCudaCalculator():
     """does all the calculations that are to be moved to the gpu"""
 
-    def __init__( self, bounds, res, z_res ):
+    def __init__( self, bounds, res ):
         """constructor
         bounds: the boundaries to be used for future calculations [[minX,maxX],[minY,maxY],[minZ,maxZ]]
         res: the desired resolution [px/Rsun]"""
@@ -22,7 +22,6 @@ class cCudaCalculator():
         cuda.memcpy_htod(self.__d_bounds, self.__bounds)
 
         self.__res = res
-        self.__z_res = z_res
 
         self.__outputsize = np.int32( res * ( self.__bounds[0][1] - self.__bounds[0][0] )) * np.int32( res * ( self.__bounds[1][1] - self.__bounds[1][0] ))
 
@@ -60,7 +59,8 @@ class cCudaCalculator():
         # prepare data for the gpu
         particleData = data.GetParticles()
 
-        gpu_data = np.stack([particleData["x"], particleData["y"], particleData["z"], particleData["am"], particleData["hp"]], axis=0).astype(np.float32)
+        gpu_data = np.stack([particleData["x"], particleData["y"], particleData["am"], particleData["hp"]], axis=0).astype(np.float32)
+        gpu_data_size = np.int32( len( gpu_data ) * len( gpu_data[0] ) )
 
         d_data = cuda.mem_alloc(gpu_data.nbytes)
         cuda.memcpy_htod(d_data, gpu_data)
@@ -74,9 +74,9 @@ class cCudaCalculator():
 
         # start cuda kernel
         threads = int( 256 )
-        blocks = int(( self.__outputsize + threads - 1) / threads )
+        blocks = int(( gpu_data_size / 4 + threads - 1) / threads )
 
-        compute_kernel( d_data, np.int32( len( gpu_data ) * len( gpu_data[0] ) ), d_output, self.__outputsize, self.__d_bounds, np.int32( 6 ), np.int32( self.__res ), self.__d_WendlandVals, self.__WendKernelStepSize, block=(threads, 1, 1), grid=(blocks, 1) )
+        compute_kernel( d_data, gpu_data_size, d_output, self.__outputsize, self.__d_bounds, np.int32( 6 ), np.int32( self.__res ), self.__d_WendlandVals, self.__WendKernelStepSize, block=(threads, 1, 1), grid=(blocks, 1) )
 
         #read output data
         cuda.memcpy_dtoh(output, d_output)
