@@ -1,5 +1,8 @@
 from src.plot import cPlotter
 from src.OnFileOperation import WorkOnFile
+from src.CudaCalc import cCudaCalculator
+from src.calc import cCalculator
+from src.readdata import cDataReader
 
 from concurrent.futures import ProcessPoolExecutor
 
@@ -7,28 +10,70 @@ from concurrent.futures import ProcessPoolExecutor
 def main():
     """the main function"""
 
-    folder = "/home/henri/Research/StarSmasher/0kmsRp0"
+    # Time = []
+    # Dens = []
     #
-    # MassFinder = cAccrMassFinder()
+    Folder = "/home/henri/Research/StarSmasher/50ZAMS500kmsRp4"
+
+    boundaries = [[-32,32],[-18,18],[-30,30]]
+
+    CudaCalculator = cCudaCalculator( boundaries, 20 )
+
+    for nFile in range( 429,950 ):
+
+        FileName = Folder + "/out" + str( nFile ).zfill(4) + ".sph"
+
+        dataReader = cDataReader( FileName )
+
+        data = dataReader.GetData()
+
+        data.SetBoundaries( boundaries )
+
+        calculator = cCalculator()
+        calculator.SetBHPos( data )
+        calculator.SetStarPos( data )
+        CudaCalculator.CalcProjectedDensity( data )
+
+        if nFile < 225:
+            textcolour = "white"
+        elif nFile < 235:
+            colourval = 0.1 * ( 235 - nFile )
+            textcolour = ( colourval, colourval, colourval )
+        else:
+            textcolour = "black"
+
+        plotter = cPlotter()
+        plotter.PlotDensityNice( data, textcolour = textcolour, hasBH = True, Filename = "50Msun500kmsRp4/out" + str( nFile ).zfill(4) + ".png" )
+
+
+    ##additional part for density calculation
+#         header = data.GetHeader()
+#         particleData = data.GetParticles()
+#
+#         Time.append( header["t"] * 0.443 )
+#         Dens.append( particleData["rho"][data.GetStarPos()] )
+#         dens = calculator.GetDensityAtPoints( data, [[particleData["x"][data.GetStarPos()],particleData["y"][data.GetStarPos()],particleData["z"][data.GetStarPos()]]] )
+#
+#     plotter = cPlotter()
+#     plotter.plotDensityOverTime( Time, Dens )
+
+    # FileName = "/home/henri/Research/StarSmasher/50ZAMS1000kmsRp4/out0254.sph"
     #
-    # massOverTime = MassFinder.ComputeAccretedMass( folder )
+    # dataReader = cDataReader( FileName )
+    # data = dataReader.GetData()
+    #
+    # boundaries = [[-15,15],[-15,15],[-30,30]]
+    # data.SetBoundaries( boundaries )
+    #
+    # calculator = cCalculator()
+    # calculator.SetBHPos( data )
+    # calculator.SetStarPos( data )
+    #
+    # calculator.CalcVelMap( data )
     #
     # plotter = cPlotter()
-    # plotter.PlotMassOverTime( massOverTime )
-
-    filelist = [ folder + "/out" + str( num ).zfill(4) + ".sph" for num in range( 321 ) ]
-
-    # filelist = [ "/home/henri/Research/StarSmasher/0kmsRp0/out0320.sph" ]
-
-
-    with ProcessPoolExecutor() as executor:
-        BoundMasses = list(executor.map(WorkOnFile, filelist))
-
-
-    plotter = cPlotter()
-    plotter.PlotMassOverTime( BoundMasses )
+    # plotter.PlotVeloMap( data )
 
 
 if __name__ == "__main__":
     main()
-

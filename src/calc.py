@@ -25,6 +25,27 @@ class cCalculator():
                 data.SetBHCoords( [particleData["x"][nPart], particleData["y"][nPart], particleData["z"][nPart]] )
 
 
+    def SetStarPos( self, data ):
+        """sets the position of the star to the densest particle that is not a BH
+        data: the data structure"""
+
+        header = data.GetHeader()
+        particleData = data.GetParticles()
+
+        dens = 0
+        Pos = -1
+
+        for nPart in range( header["ntot"] ):
+            if nPart == data.GetBHPos():
+                continue
+
+            if particleData["rho"][nPart] > dens:
+                dens = particleData["rho"][nPart]
+                Pos = nPart
+
+        data.SetStarPos( Pos )
+
+
     def GetDensityAtPoints( self, data, points ):
         """computes the density for a given list of points
         data: the data structure
@@ -115,7 +136,8 @@ class cCalculator():
     def MakeDensityMeshXY( self, data, size, z=0 ):
         """a function to transform the pointcloud into a density map
         data: the data structure
-        size: the desired size of the density map"""
+        size: the desired size of the density map
+        z: the z-plane to be used"""
 
         bounds = data.GetBoundaries()
 
@@ -137,6 +159,72 @@ class cCalculator():
                 Mesh[nY].append( Densities[ size[0]*nY + nX ] )
 
         data.SetDensMap( Mesh )
+
+
+    def ComputeProjectedDensity( self, data, Resolution, direction ):
+        """computes the projected density of the star
+        data: the data to work on
+        Resolution: the resolution to be used [pixel/Rsun]
+        direction: the direction the map is looked at "x", "y", and "z" are valid inputs, "x" means that the resulting image will show the y-z-plane"""
+
+        bounds = data.GetBoundaries()
+
+        Size = []
+
+        for nDim in range( len( bounds ) ):
+            Size.append( int(( bounds[nDim][1] - bounds[nDim][0] ) * Resolution + 0.5 ))
+
+        CellSize = 1.0 / Resolution
+
+        Coords = []
+
+        for nX in range( Size[0] ):
+            for nY in range( Size[1] ):
+                for nZ in range( Size[2] ):
+                    Coords.append( [ bounds[0][0] + nX * CellSize, bounds[1][0] + nY * CellSize, bounds[2][0] + nZ * CellSize ] )
+
+        print( "The number of Coords is:" + str( len( Coords ) ) )
+
+        Densities = self.GetDensityAtPoints( data, Coords )
+
+        Mesh = self.buildMeshFromVector( Densities, Size, CellSize, direction )
+
+        data.SetDensMap( Mesh )
+
+
+    def buildMeshFromVector( self, DensVector, Size, CellSize, direction ):
+        """builds a projected density mesh from a vector containing all 3 dimensions
+        DensVector: the vector containing the densities sorted by x times y times z
+        Size: the number of cells [x,y,z]
+        CellSize: the edge length of a cell in Rsun
+        direction: the direction the map is looked at "x", "y", and "z" are valid inputs, "x" means that the resulting image will show the y-z-plane"""
+
+        DirNumber = 0       # the number of the direction
+
+        if direction == "x":
+            DirNumber = 0
+        elif direction == "y":
+            DirNumber = 1
+        elif direction == "z":
+            DirNumber = 2
+        else:
+            raise ValueError( "cCalculator: buildMeshFromVector: Invalid direction!" )
+
+        Mesh = [ [ 0 for nDir2 in range( Size[ (DirNumber + 2)%3 ] ) ] for nDir in range( Size[ (DirNumber + 1)%3 ] ) ]
+
+        for nElem in DensVector:
+            TDCoord = [ int( nElem / (Size[1] * Size[2]) ), int( nElem / Size[2] )%Size[1], nElem % Size[2] ]
+
+            Line = TDCoord[ ( DirNumber + 1 ) % 3 ]
+            Col = TDCoord[ ( DirNumber + 2 ) % 3 ]
+
+            Mesh[Line][Col] += DensVector[nElem]
+
+        for nLine in range( len( Mesh ) ):
+            for nCol in range( len( Mesh ) ):
+                Mesh[nLine][nCol] *= CellSize
+
+        return Mesh
 
 
     def GetKernelValue( self, Dist, h ):
@@ -296,3 +384,52 @@ class cCalculator():
             GravPot.append( -CumMass[nDist] / dists[nDist] )
 
         data.SetGravArBH( [ dists, CumMass, GravPot ] )
+
+
+    def CalcVrel( self, data ):
+        """computes the relative velocity between star and BH
+        data: the data structure"""
+
+        BHPos = data.GetBHPos()
+        StarPos = data.GetStarPos()
+
+        particleData = data.GetParticles()
+
+        return math.sqrt( Sq( particleData["vx"][BHPos] - particleData["vx"][StarPos] ) + Sq( particleData["vy"][BHPos] - particleData["vy"][StarPos] ) + Sq( particleData["vz"][BHPos] - particleData["vz"][StarPos] ) )
+
+
+    def CalcVelMap( self, data ):
+        """computes the velocity map of the star
+        data: the data structure"""
+
+        points = []
+
+        res = 10        # resolution in points per Rsun
+
+        particleData = data.GetParticles()
+        boundaries = data.GetBoundaries()
+        StarPos = data.GetStarPos()
+
+        nPointsX = ( boundaries[0][1] - boundaries[0][0] ) * res
+        nPointsY = ( boundaries[1][1] - boundaries[1][0] ) * res
+
+        delta = 1.0 / res
+
+        for XPos in range( nPointsX ):
+            for YPos in range( nPointsY ):
+                points.append( [ boundaries[0][0] + XPos * delta, boundaries[1][0] + YPos * delta, 0.0 ] )
+
+        vals = self.GetValsAtPoints( data, ["vx", "vy", "vz"], points )
+
+        #make final mesh
+        mesh = [[ 0.0 for XPos in range( nPointsY ) ] for YPos in range( nPointsX ) ]
+
+        for XPos in range( nPointsX ):
+            for YPos in range( nPointsY ):
+                veloX = vals["vx"][ XPos * nPointsY + YPos ] - particleData["vx"][StarPos]
+                veloY = vals["vy"][ XPos * nPointsY + YPos ] - particleData["vy"][StarPos]
+                veloZ = vals["vz"][ XPos * nPointsY + YPos ] - particleData["vz"][StarPos]
+
+                mesh[YPos][XPos] = math.sqrt( Sq( veloX ) + Sq( veloY ) + Sq( veloZ ) ) * 436.8
+
+        data.SetVeloMap( mesh )
