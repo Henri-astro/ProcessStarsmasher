@@ -10,13 +10,16 @@ from concurrent.futures import ProcessPoolExecutor
 def main():
     """the main function"""
 
-    Folder = "/home/henri/Research/StarSmasher/100ZAMS2000kms"
+    # Time = []
+    # Dens = []
+    #
+    Folder = "/home/henri/Research/StarSmasher/50ZAMS500kmsRp4"
 
     boundaries = [[-32,32],[-18,18],[-30,30]]
 
     CudaCalculator = cCudaCalculator( boundaries, 20 )
 
-    for nFile in range( 996 ):
+    for nFile in range( 429,950 ):
 
         FileName = Folder + "/out" + str( nFile ).zfill(4) + ".sph"
 
@@ -31,16 +34,45 @@ def main():
         calculator.SetStarPos( data )
         CudaCalculator.CalcProjectedDensity( data )
 
-        if nFile < 125:
+        if nFile < 225:
             textcolour = "white"
-        elif nFile < 135:
-            colourval = 0.1 * ( 135 - nFile )
+        elif nFile < 235:
+            colourval = 0.1 * ( 235 - nFile )
             textcolour = ( colourval, colourval, colourval )
         else:
             textcolour = "black"
 
         plotter = cPlotter()
-        plotter.PlotDensityNice( data, textcolour = textcolour, hasBH = True, Filename = "output/out" + str( nFile ).zfill(4) + ".png" )
+        plotter.PlotDensityNice( data, textcolour = textcolour, hasBH = True, Filename = "50Msun500kmsRp4/out" + str( nFile ).zfill(4) + ".png" )
+
+
+    ##additional part for density calculation
+#         header = data.GetHeader()
+#         particleData = data.GetParticles()
+#
+#         Time.append( header["t"] * 0.443 )
+#         Dens.append( particleData["rho"][data.GetStarPos()] )
+#         dens = calculator.GetDensityAtPoints( data, [[particleData["x"][data.GetStarPos()],particleData["y"][data.GetStarPos()],particleData["z"][data.GetStarPos()]]] )
+#
+#     plotter = cPlotter()
+#     plotter.plotDensityOverTime( Time, Dens )
+
+    # FileName = "/home/henri/Research/StarSmasher/50ZAMS1000kmsRp4/out0254.sph"
+    #
+    # dataReader = cDataReader( FileName )
+    # data = dataReader.GetData()
+    #
+    # boundaries = [[-15,15],[-15,15],[-30,30]]
+    # data.SetBoundaries( boundaries )
+    #
+    # calculator = cCalculator()
+    # calculator.SetBHPos( data )
+    # calculator.SetStarPos( data )
+    #
+    # calculator.CalcVelMap( data )
+    #
+    # plotter = cPlotter()
+    # plotter.PlotVeloMap( data )
 
 
 if __name__ == "__main__":

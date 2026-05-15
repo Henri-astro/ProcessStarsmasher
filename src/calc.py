@@ -396,3 +396,40 @@ class cCalculator():
         particleData = data.GetParticles()
 
         return math.sqrt( Sq( particleData["vx"][BHPos] - particleData["vx"][StarPos] ) + Sq( particleData["vy"][BHPos] - particleData["vy"][StarPos] ) + Sq( particleData["vz"][BHPos] - particleData["vz"][StarPos] ) )
+
+
+    def CalcVelMap( self, data ):
+        """computes the velocity map of the star
+        data: the data structure"""
+
+        points = []
+
+        res = 10        # resolution in points per Rsun
+
+        particleData = data.GetParticles()
+        boundaries = data.GetBoundaries()
+        StarPos = data.GetStarPos()
+
+        nPointsX = ( boundaries[0][1] - boundaries[0][0] ) * res
+        nPointsY = ( boundaries[1][1] - boundaries[1][0] ) * res
+
+        delta = 1.0 / res
+
+        for XPos in range( nPointsX ):
+            for YPos in range( nPointsY ):
+                points.append( [ boundaries[0][0] + XPos * delta, boundaries[1][0] + YPos * delta, 0.0 ] )
+
+        vals = self.GetValsAtPoints( data, ["vx", "vy", "vz"], points )
+
+        #make final mesh
+        mesh = [[ 0.0 for XPos in range( nPointsY ) ] for YPos in range( nPointsX ) ]
+
+        for XPos in range( nPointsX ):
+            for YPos in range( nPointsY ):
+                veloX = vals["vx"][ XPos * nPointsY + YPos ] - particleData["vx"][StarPos]
+                veloY = vals["vy"][ XPos * nPointsY + YPos ] - particleData["vy"][StarPos]
+                veloZ = vals["vz"][ XPos * nPointsY + YPos ] - particleData["vz"][StarPos]
+
+                mesh[YPos][XPos] = math.sqrt( Sq( veloX ) + Sq( veloY ) + Sq( veloZ ) ) * 436.8
+
+        data.SetVeloMap( mesh )

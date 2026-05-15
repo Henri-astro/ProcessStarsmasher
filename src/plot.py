@@ -1,8 +1,9 @@
 import matplotlib.pyplot as plt
+import matplotlib.colors as colors
 from matplotlib.colors import LogNorm
+from matplotlib.colors import LinearSegmentedColormap
 from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 import matplotlib.font_manager as fm
-from matplotlib.colors import LinearSegmentedColormap
 
 from src.calc import cCalculator
 
@@ -165,12 +166,12 @@ class cPlotter():
         )
 
         #initial masses and relative velocities
-        # calculator = cCalculator()
-        # vrel = calculator.CalcVrel( data )
+        calculator = cCalculator()
+        vrel = calculator.CalcVrel( data )
 
         ax.text(
             0.02, 0.95,                      # position (relative)
-            "$M_\\mathrm{\\ast}^\\mathrm{ini} = 100 M_\\odot$\n$M_\\mathrm{BH}^\\mathrm{ini} = 10 M_\\odot$\n\n$v_\\mathrm{rel} = 2700$ km/s",        # multiline text
+            "$M_\\mathrm{\\ast}^\\mathrm{ini} = 50 M_\\odot$\n$M_\\mathrm{BH}^\\mathrm{ini} = 10 M_\\odot$",#\n$M_\\mathrm{rem} = 1.4 M_\\odot$\n\n$v_\\mathrm{rel} = 2500$ km/s",        # multiline text
             transform=ax.transAxes,          # <-- key part
             color=textcolour,
             fontsize=textsize,
@@ -181,6 +182,47 @@ class cPlotter():
         #save file
         plt.savefig(Filename, dpi=dpi)
         plt.close( fig )
+
+
+    def PlotVeloMap( self, data ):
+        """plots the velocity map
+        data: the dataclass"""
+
+        veloMap = data.GetVeloMap()
+        boundaries = data.GetBoundaries()
+
+        plt.rcParams['axes.facecolor'] = 'black'
+
+        x = np.linspace(boundaries[0][0], boundaries[0][1], len(veloMap[0]) + 1 )
+        y = np.linspace(boundaries[1][0], boundaries[1][1], len(veloMap) + 1 )
+
+        # norm = colors.TwoSlopeNorm(
+        #     vmin=0,     # red limit
+        #     vcenter=42, # white center
+        #     vmax=900    # blue limit
+        # )
+
+        cmap = colors.ListedColormap(["red", "blue"])
+
+        # Boundary at 42
+        norm = colors.BoundaryNorm([0, 42, 900], cmap.N)
+
+        plt.pcolormesh(x,y,veloMap, cmap=cmap, norm=norm )
+        cbar = plt.colorbar()
+
+        particledata = data.GetParticles()
+        StarPos = data.GetStarPos()
+
+        plt.scatter( [particledata["x"][StarPos]], [particledata["y"][StarPos]], marker = "x", color = "black" )
+
+        cbar.set_label( "$v$ [km/s]" )
+
+        plt.xlabel( "$x [R_\\odot]$" )
+        plt.ylabel( "$y [R_\\odot]$" )
+
+        plt.axis('equal')
+
+        plt.savefig( "velocities.png" )
 
 
     def PlotGravPot( self, inputVals ):
@@ -218,3 +260,14 @@ class cPlotter():
         plt.ylabel( "$m_{\\rm BH} + m_{\\rm acc} [M_\\odot]$" )
 
         plt.savefig( "CumMassOverTime.png" )
+
+
+    def plotDensityOverTime( self, time, density ):
+        """very quickly and dirty function -> remove later"""
+
+        plt.plot( time, density )
+
+        plt.xlabel( "T [h]" )
+        plt.ylabel( "$\\rho_c [M_\\odot/R_\\odot^3]$" )
+
+        plt.savefig( "densovertime.png" )

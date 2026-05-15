@@ -8,6 +8,7 @@ class cData():
         self.__particles = particles    # the data from the original file
         self.__boundaries = (( min(particles["x"]), max(particles["x"]) ),( min(particles["y"]), max(particles["y"]) ),( min(particles["z"]), max(particles["z"]) )) #the boundaries for the image
         self.__DensMap = None           # a density map of the area
+        self.__velocityMap = None       # a velocity map of the area
         self.__BHPos = None             # the position of the black hole (if any)
         self.__BHCoords = None          # the coordinates x,y,z of the BH
         self.__GravArBH = None          # the commulative mass and gravitational potential around the BH
@@ -60,6 +61,14 @@ class cData():
 
     def GetDensMap( self ):
         return self.__DensMap
+
+
+    def SetVeloMap( self, VeloMap ):
+        self.__velocityMap = VeloMap
+
+
+    def GetVeloMap( self ):
+        return self.__velocityMap
 
 
     def SetGravArBH( self, GravArBH ):
