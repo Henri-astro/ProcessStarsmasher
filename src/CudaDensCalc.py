@@ -7,7 +7,7 @@ from pycuda.compiler import SourceModule
 location_WendKernelVals = "resources/projWendlandKernel.txt"
 
 
-class cCudaCalculator():
+class cCudaDensCalculator():
     """does all the calculations that are to be moved to the gpu"""
 
     def __init__( self, bounds, res ):
@@ -26,7 +26,7 @@ class cCudaCalculator():
         self.__outputsize = np.int32( res * ( self.__bounds[0][1] - self.__bounds[0][0] )) * np.int32( res * ( self.__bounds[1][1] - self.__bounds[1][0] ))
 
         # create the cuda module
-        with open("src/cuda/kernel.cu", "r") as f:
+        with open("src/cuda/ProjDensKernel.cu", "r") as f:
             kernel_code = f.read()
 
         self.__mod = SourceModule(kernel_code)

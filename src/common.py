@@ -1,5 +1,6 @@
 """this file is reserved for common math functions and functions"""
-G_CGS = 6.67430e-8
+G_CGS = 6.67430e-8  # the gravitational constant in CGS units
+PC_TO_SR = 4.44e7   # conversion of pc to solar radii
 
 
 def Sq( x ):
