@@ -1,5 +1,5 @@
 from src.common import Sq
-from src.CudaCalc import cCudaCalculator
+from src.CudaDensCalc import cCudaDensCalculator
 
 import pytest
 
@@ -32,7 +32,7 @@ def testCCudaCalculator():
     boundaries = [[-0.5,0.5],[-0.5,0.5],[0.0,0.0]]
     res = 10
 
-    calculator = cCudaCalculator( boundaries, res )
+    calculator = cCudaDensCalculator( boundaries, res )
 
     calculator.CalcProjectedDensity( data )
 

@@ -1,6 +1,6 @@
 import matplotlib.pyplot as plt
 import matplotlib.colors as colors
-from matplotlib.colors import LogNorm
+from matplotlib.colors import LogNorm, Normalize
 from matplotlib.colors import LinearSegmentedColormap
 from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 import matplotlib.font_manager as fm
@@ -271,3 +271,24 @@ class cPlotter():
         plt.ylabel( "$\\rho_c [M_\\odot/R_\\odot^3]$" )
 
         plt.savefig( "densovertime.png" )
+
+
+    def plotParticlesWithColour( self, data, colours, outputfolder ):
+        """plots the particles coloured depending on the colour list
+        data: the dataclass containing all the particle data
+        colours: a list of numbers translated to colours for the individual particles"""
+
+        header = data.GetHeader()
+        particledata = data.GetParticles()
+
+        fig, ax = plt.subplots()
+
+        plt.scatter( particledata["x"], particledata["y"], s = 0.1, c = colours.tolist(), cmap = "viridis", norm = Normalize(vmin=0, vmax=2) )
+
+        ax.set_xlim( -20.0, 20.0 )
+        ax.set_ylim( -20.0, 20.0 )
+
+        ax.set_aspect('equal')
+
+        plt.savefig( outputfolder + "/" + str( int( 10 * header["t"] ) ).zfill(4) + ".png" )
+        plt.clf()
