@@ -386,6 +386,18 @@ class cCalculator():
         data.SetGravArBH( [ dists, CumMass, GravPot ] )
 
 
+    def CalcDist( self, data ):
+        """compute the distance between star and BH
+        data: the data structure"""
+
+        BHPos = data.GetBHPos()
+        StarPos = data.GetStarPos()
+
+        particleData = data.GetParticles()
+
+        return math.sqrt( Sq( particleData["x"][BHPos] - particleData["x"][StarPos] ) + Sq( particleData["y"][BHPos] - particleData["y"][StarPos] ) + Sq( particleData["z"][BHPos] - particleData["z"][StarPos] ) )
+
+
     def CalcVrel( self, data ):
         """computes the relative velocity between star and BH
         data: the data structure"""

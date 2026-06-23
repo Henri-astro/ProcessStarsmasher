@@ -14,14 +14,14 @@ def main():
     # Time = []
     # Dens = []
     #
-    Folder = "/home/henri/Research/StarSmasher/50ZAMS2000kmsRp0"
+    Folder = "/home/henri/Research/StarSmasher/50ZAMS0kmsRp4_5"
 
     boundaries = [[-32,32],[-18,18],[-30,30]]
 
     # CudaCalculator = cCudaDensCalculator( boundaries, 20 )
     CudaCalculator = cCudaBoundPartCalculator( 0.02 )
 
-    for nFile in range( 200, 338 ):
+    for nFile in range( 450, 500 ):
 
         FileName = Folder + "/out" + str( nFile ).zfill(4) + ".sph"
 
@@ -34,6 +34,13 @@ def main():
         calculator = cCalculator()
         calculator.SetBHPos( data )
         calculator.SetStarPos( data )
+
+        # dist = calculator.CalcDist( data )
+        #
+        # if dist < 9.0:
+        #     print( 436.8 * calculator.CalcVrel( data ) )
+        #     return
+
         # CudaCalculator.CalcProjectedDensity( data )
         #
         # if nFile < 225:
